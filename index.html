@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>台股風險計分與現金比例試算儀表板</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 8px;
+      border-radius: 999px;
+      background: #334155;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 3px solid #0f172a;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+      cursor: pointer;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 3px solid #0f172a;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen pb-10">
+
+  <!-- Toast 通知 -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden bg-emerald-600 text-white text-sm font-medium px-4 py-2.5 rounded-full shadow-lg transition-opacity duration-200">
+    已複製試算報告
+  </div>
+
+  <!-- 頂部導覽與情境預設 -->
+  <header class="bg-slate-900/95 border-b border-slate-800 sticky top-0 z-30 backdrop-blur">
+    <div class="max-w-xl mx-auto px-4 py-3">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-white tracking-tight">台股風險計分儀表板</h1>
+          <p class="text-xs text-slate-400">即時試算市場風險與建議現金水位</p>
+        </div>
+        <button id="copyBtn" type="button" class="shrink-0 bg-slate-800 hover:bg-slate-700 active:scale-95 text-sky-400 text-xs font-semibold px-3 py-2 rounded-xl border border-slate-700 transition">
+          複製戰報
+        </button>
+      </div>
+
+      <!-- 一鍵情境按鈕 -->
+      <div class="grid grid-cols-4 gap-1.5 mt-3">
+        <button type="button" data-preset="bull" class="preset-btn text-[11px] font-medium py-1.5 px-1 rounded-lg bg-emerald-950/60 text-emerald-300 border border-emerald-800/60 hover:bg-emerald-900/60 active:scale-95 transition">
+          🟢 多頭正常
+        </button>
+        <button type="button" data-preset="warn" class="preset-btn text-[11px] font-medium py-1.5 px-1 rounded-lg bg-amber-950/60 text-amber-300 border border-amber-800/60 hover:bg-amber-900/60 active:scale-95 transition">
+          🟡 早期預警
+        </button>
+        <button type="button" data-preset="bear" class="preset-btn text-[11px] font-medium py-1.5 px-1 rounded-lg bg-orange-950/60 text-orange-300 border border-orange-800/60 hover:bg-orange-900/60 active:scale-95 transition">
+          🟠 中度空頭
+        </button>
+        <button type="button" data-preset="panic" class="preset-btn text-[11px] font-medium py-1.5 px-1 rounded-lg bg-rose-950/60 text-rose-300 border border-rose-800/60 hover:bg-rose-900/60 active:scale-95 transition">
+          🔴 極端殺盤
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-xl mx-auto px-4 pt-4 space-y-4">
+
+    <!-- 雲端數據自動同步列 -->
+    <div id="syncBanner" class="flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-300">
+      <span id="syncStatusText" class="truncate">📡 正在檢查 latest.json 最新盤後數據...</span>
+      <button id="reloadJsonBtn" type="button" class="shrink-0 text-sky-400 hover:text-sky-300 font-semibold">
+        重新載入
+      </button>
+    </div>
+
+    <!-- 核心結果總覽卡 -->
+    <section id="summaryCard" class="rounded-2xl p-4 sm:p-5 bg-slate-900 border border-slate-800 shadow-xl">
+      <div class="flex items-center justify-between gap-4">
+        <div>
+          <span class="text-xs font-medium text-slate-400 uppercase tracking-wider">總風險評分</span>
+          <div class="flex items-baseline gap-2 mt-0.5">
+            <span id="totalScore" class="text-4xl font-extrabold tabular-nums text-white">0</span>
+            <span class="text-sm text-slate-400">/ 100 分</span>
+          </div>
+          <div id="levelBadge" class="inline-flex items-center gap-1.5 mt-2 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+            🟢 綠燈 (多頭正常)
+          </div>
+        </div>
+
+        <div class="text-right">
+          <span class="text-xs font-medium text-slate-400">建議現金比例</span>
+          <div id="cashRatio" class="text-4xl font-extrabold tabular-nums text-sky-400 mt-0.5">15%</div>
+          <span id="modeBadge" class="inline-block mt-2 text-[11px] font-medium px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
+            模式：NORMAL
+          </span>
+        </div>
+      </div>
+
+      <!-- 風險進度條 -->
+      <div class="mt-4">
+        <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+          <div id="scoreBar" class="h-full bg-emerald-400 transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <div class="flex justify-between text-[10px] text-slate-500 mt-1 px-0.5">
+          <span>0 綠燈</span>
+          <span>25 黃燈</span>
+          <span>50 橘燈</span>
+          <span>75 紅燈</span>
+          <span>100</span>
+        </div>
+      </div>
+
+      <!-- 各維度小計 -->
+      <div class="grid grid-cols-4 gap-2 mt-4 pt-3 border-t border-slate-800/80 text-center">
+        <div class="bg-slate-950/60 rounded-xl p-2">
+          <div class="text-[10px] text-slate-400">趨勢動能</div>
+          <div id="dim1Score" class="text-sm font-bold text-slate-200 mt-0.5">0 / 30</div>
+        </div>
+        <div class="bg-slate-950/60 rounded-xl p-2">
+          <div class="text-[10px] text-slate-400">市場寬度</div>
+          <div id="dim2Score" class="text-sm font-bold text-slate-200 mt-0.5">0 / 25</div>
+        </div>
+        <div class="bg-slate-950/60 rounded-xl p-2">
+          <div class="text-[10px] text-slate-400">籌碼槓桿</div>
+          <div id="dim3Score" class="text-sm font-bold text-slate-200 mt-0.5">0 / 25</div>
+        </div>
+        <div class="bg-slate-950/60 rounded-xl p-2">
+          <div class="text-[10px] text-slate-400">波動外部</div>
+          <div id="dim4Score" class="text-sm font-bold text-slate-200 mt-0.5">0 / 20</div>
+        </div>
+      </div>
+
+      <!-- 極端超賣保護鎖警告 -->
+      <div id="oversoldAlert" class="hidden mt-3 p-3 rounded-xl bg-amber-950/50 border border-amber-500/40 text-amber-200 text-xs leading-relaxed">
+        ⚠️ <strong>極端超賣保護鎖啟動：</strong>破月線家數逾 9 成且融資維持率低於 145%，市場已進入非理性殺盤區。建議停止追殺低點，轉為觀察下方「止跌買回訊號」。
+      </div>
+    </section>
+
+    <!-- 分頁切換：指標設定 / 買回狀態機 -->
+    <div class="grid grid-cols-2 gap-2 bg-slate-900 p-1 rounded-xl border border-slate-800">
+      <button id="tabIndicators" type="button" class="py-2 rounded-lg text-xs font-semibold bg-sky-500 text-slate-950 transition">
+        📊 風險指標調整
+      </button>
+      <button id="tabStateMachine" type="button" class="py-2 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition">
+        🔄 紅燈後買回狀態機
+      </button>
+    </div>
+
+    <!-- 分頁 1：四大風險指標調整 -->
+    <div id="panelIndicators" class="space-y-4">
+
+      <!-- 1. 大盤趨勢與動能 (30分) -->
+      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-white">1. 大盤趨勢與動能</h2>
+          <span class="text-xs font-medium text-slate-400">滿分 30 分</span>
+        </div>
+
+        <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80 cursor-pointer">
+          <div>
+            <div class="text-sm font-medium text-slate-200">大盤跌破月線 (20MA)</div>
+            <div class="text-[11px] text-slate-400">收盤價低於月線 (+10 分)</div>
+          </div>
+          <input id="belowMa20" type="checkbox" class="w-5 h-5 accent-sky-400 rounded" />
+        </label>
+
+        <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80 cursor-pointer">
+          <div>
+            <div class="text-sm font-medium text-slate-200">有效跌破月線確認</div>
+            <div class="text-[11px] text-slate-400">連 3 日未站回或單日跌逾 1.5% (+5 分)</div>
+          </div>
+          <input id="belowMa20Confirm" type="checkbox" class="w-5 h-5 accent-sky-400 rounded" />
+        </label>
+
+        <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80 cursor-pointer">
+          <div>
+            <div class="text-sm font-medium text-slate-200">月線斜率下彎</div>
+            <div class="text-[11px] text-slate-400">今日 20MA 低於昨日 (+5 分)</div>
+          </div>
+          <input id="ma20Down" type="checkbox" class="w-5 h-5 accent-sky-400 rounded" />
+        </label>
+
+        <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80 cursor-pointer">
+          <div>
+            <div class="text-sm font-medium text-slate-200">大盤跌破季線 (60MA)</div>
+            <div class="text-[11px] text-slate-400">中期生命線失守 (+10 分)</div>
+          </div>
+          <input id="belowMa60" type="checkbox" class="w-5 h-5 accent-sky-400 rounded" />
+        </label>
+      </section>
+
+      <!-- 2. 市場寬度與背離 (25分) -->
+      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-white">2. 市場寬度與背離</h2>
+          <span class="text-xs font-medium text-slate-400">滿分 25 分</span>
+        </div>
+
+        <div class="p-3 rounded-xl bg-slate-950/60 border border-slate-800/80 space-y-2">
+          <div class="flex justify-between items-center">
+            <span class="text-sm font-medium text-slate-200">跌破月線公司比例</span>
+            <span id="pctBelowVal" class="text-base font-bold text-sky-400 tabular-nums">35%</span>
+          </div>
+          <input id="pctBelowMa20" type="range" min="0" max="100" step="1" value="35" class="w-full" />
+          <div class="flex justify-between text-[10px] text-slate-500">
+            <span>0%</span>
+            <span>60% (+8)</span>
+            <span>75% (+15)</span>
+            <span>90% (+20)</span>
+          </div>
+        </div>
+
+        <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80 cursor-pointer">
+          <div>
+            <div class="text-sm font-medium text-slate-200">市場寬度負背離</div>
+            <div class="text-[11px] text-slate-400">大盤強勢但破月線家數連升 (+5 分)</div>
+          </div>
+          <input id="breadthDiv" type="checkbox" class="w-5 h-5 accent-sky-400 rounded" />
+        </label>
+      </section>
+
+      <!-- 3. 籌碼與槓桿風險 (25分) -->
+      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-white">3. 籌碼與槓桿風險</h2>
+          <span class="text-xs font-medium text-slate-400">滿分 25 分</span>
+        </div>
+
+        <div class="p-3 rounded-xl bg-slate-950/60 border border-slate-800/80 space-y-2">
+          <div class="flex justify-between items-center">
+            <span class="text-sm font-medium text-slate-200">大盤融資維持率</span>
+            <span id="marginVal" class="text-base font-bold text-sky-400 tabular-nums">165.0%</span>
+          </div>
+          <input id="marginRatio" type="range" min="125" max="185" step="0.5" value="165" class="w-full" />
+          <div class="flex justify-between text-[10px] text-slate-500">
+            <span>125% (斷頭)</span>
+            <span>145% (+15)</span>
+            <span>155% (+5)</span>
+            <span>185%</span>
+          </div>
+        </div>
+
+        <div class="p-3 rounded-xl bg-slate-950/60 border border-slate-800/80 space-y-2">
+          <div class="flex justify-between items-center">
+            <span class="text-sm font-medium text-slate-200">外資台指期淨空單</span>
+            <span id="futuresVal" class="text-base font-bold text-sky-400 tabular-nums">15,000 口</span>
+          </div>
+          <input id="futuresShort" type="range" min="0" max="60000" step="1000" value="15000" class="w-full" />
+          <div class="flex justify-between text-[10px] text-slate-500">
+            <span>0 口</span>
+            <span>35,000 口 (+5)</span>
+            <span>60,000 口</span>
+          </div>
+        </div>
+
+        <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80 cursor-pointer">
+          <div>
+            <div class="text-sm font-medium text-slate-200">外資現貨連 3 日賣超</div>
+            <div class="text-[11px] text-slate-400">法人現貨實質提款 (+5 分)</div>
+          </div>
+          <input id="foreignSell3d" type="checkbox" class="w-5 h-5 accent-sky-400 rounded" />
+        </label>
+      </section>
+
+      <!-- 4. 波動與外部情緒 (20分) -->
+      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-white">4. 波動與外部情緒</h2>
+          <span class="text-xs font-medium text-slate-400">滿分 20 分</span>
+        </div>
+
+        <div class="p-3 rounded-xl bg-slate-950/60 border border-slate-800/80 space-y-2">
+          <div class="flex justify-between items-center">
+            <span class="text-sm font-medium text-slate-200">VIX 恐慌指數</span>
+            <span id="vixVal" class="text-base font-bold text-sky-400 tabular-nums">15.0</span>
+          </div>
+          <input id="vixInput" type="range" min="10" max="45" step="0.5" value="15" class="w-full" />
+          <div class="flex justify-between text-[10px] text-slate-500">
+            <span>10</span>
+            <span>20 (+5)</span>
+            <span>25 (+10)</span>
+            <span>45</span>
+          </div>
+        </div>
+
+        <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80 cursor-pointer">
+          <div>
+            <div class="text-sm font-medium text-slate-200">VIX 單日暴漲逾 20%</div>
+            <div class="text-[11px] text-slate-400">避險需求瞬間飆升 (直接計 +10 分)</div>
+          </div>
+          <input id="vixSpike" type="checkbox" class="w-5 h-5 accent-sky-400 rounded" />
+        </label>
+
+        <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80 cursor-pointer">
+          <div>
+            <div class="text-sm font-medium text-slate-200">費城半導體 (SOX) 跌破季線</div>
+            <div class="text-[11px] text-slate-400">美股科技權值轉弱 (+5 分)</div>
+          </div>
+          <input id="soxBelowMa60" type="checkbox" class="w-5 h-5 accent-sky-400 rounded" />
+        </label>
+
+        <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80 cursor-pointer">
+          <div>
+            <div class="text-sm font-medium text-slate-200">新台幣連 3 日急貶</div>
+            <div class="text-[11px] text-slate-400">外資資金匯出壓力 (+5 分)</div>
+          </div>
+          <input id="twdDep3d" type="checkbox" class="w-5 h-5 accent-sky-400 rounded" />
+        </label>
+      </section>
+    </div>
+
+    <!-- 分頁 2：紅燈後買回狀態機模擬 -->
+    <div id="panelStateMachine" class="hidden space-y-4">
+      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+        <h2 class="text-sm font-bold text-white">模擬目前所處狀態機階段</h2>
+        <p class="text-xs text-slate-400 leading-relaxed">
+          進入紅燈高現金水位 (85%) 後，可測試「分批買回」與「二次探底停損鎖」如何動態調整目標現金比例。
+        </p>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" data-mode="NORMAL" class="mode-btn p-2.5 rounded-xl text-xs font-semibold border border-sky-500 bg-sky-500/20 text-sky-300 text-left">
+            <div>NORMAL</div>
+            <div class="text-[10px] text-slate-400 font-normal mt-0.5">依風險總分決定水位</div>
+          </button>
+          <button type="button" data-mode="DEFENSE_RED" class="mode-btn p-2.5 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-950/60 text-slate-300 text-left">
+            <div>DEFENSE_RED</div>
+            <div class="text-[10px] text-slate-400 font-normal mt-0.5">紅燈防禦 (現金 85%)</div>
+          </button>
+          <button type="button" data-mode="BUY_STAGE_1" class="mode-btn p-2.5 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-950/60 text-slate-300 text-left">
+            <div>BUY_STAGE_1</div>
+            <div class="text-[10px] text-slate-400 font-normal mt-0.5">左側試單 (現金 65%)</div>
+          </button>
+          <button type="button" data-mode="BUY_STAGE_2" class="mode-btn p-2.5 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-950/60 text-slate-300 text-left">
+            <div>BUY_STAGE_2</div>
+            <div class="text-[10px] text-slate-400 font-normal mt-0.5">右側確認 (現金 40%)</div>
+          </button>
+        </div>
+
+        <div class="pt-2 space-y-2.5">
+          <div class="text-xs font-semibold text-slate-300">買回 / 停損觸發條件模擬：</div>
+
+          <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80 cursor-pointer">
+            <div>
+              <div class="text-xs font-medium text-slate-200">第一批左側試單條件成立</div>
+              <div class="text-[11px] text-slate-400">破月線家數連降 &lt;80% + 融資回升 + 2日不破底</div>
+            </div>
+            <input id="simStage1" type="checkbox" class="w-5 h-5 accent-emerald-400 rounded" />
+          </label>
+
+          <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80 cursor-pointer">
+            <div>
+              <div class="text-xs font-medium text-slate-200">⛔ 觸發二次探底停損鎖</div>
+              <div class="text-[11px] text-slate-400">BUY_STAGE_1 期間大盤再度跌破前波低點</div>
+            </div>
+            <input id="simStopLoss" type="checkbox" class="w-5 h-5 accent-rose-500 rounded" />
+          </label>
+
+          <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80 cursor-pointer">
+            <div>
+              <div class="text-xs font-medium text-slate-200">第二批右側確認條件成立</div>
+              <div class="text-[11px] text-slate-400">連 3 日站穩 10MA + 站上月線家數 &gt;40% + 外資轉多</div>
+            </div>
+            <input id="simStage2" type="checkbox" class="w-5 h-5 accent-emerald-400 rounded" />
+          </label>
+
+          <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80 cursor-pointer">
+            <div>
+              <div class="text-xs font-medium text-slate-200">第三批多頭歸位條件成立</div>
+              <div class="text-[11px] text-slate-400">連 3 日站穩月線且總風險分數回落綠燈</div>
+            </div>
+            <input id="simStage3" type="checkbox" class="w-5 h-5 accent-emerald-400 rounded" />
+          </label>
+        </div>
+
+        <div id="stateAdviceBox" class="p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-sky-300 leading-relaxed">
+          目前處於 NORMAL 模式，將完全依據上方風險分數動態調整現金水位。
+        </div>
+      </section>
+    </div>
+
+    <!-- 觸發訊號明細 -->
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="text-sm font-bold text-white">📌 目前觸發條件明細</h2>
+        <button id="resetBtn" type="button" class="text-xs text-slate-400 hover:text-white underline">重設為預設值</button>
+      </div>
+      <ul id="signalsList" class="space-y-1.5 text-xs text-slate-300">
+        <li class="text-slate-500">目前無風險訊號觸發</li>
+      </ul>
+    </section>
+
+  </main>
+
+  <script>
+    let currentMode = "NORMAL";
+
+    const els = {
+      belowMa20: document.getElementById("belowMa20"),
+      belowMa20Confirm: document.getElementById("belowMa20Confirm"),
+      ma20Down: document.getElementById("ma20Down"),
+      belowMa60: document.getElementById("belowMa60"),
+      pctBelowMa20: document.getElementById("pctBelowMa20"),
+      pctBelowVal: document.getElementById("pctBelowVal"),
+      breadthDiv: document.getElementById("breadthDiv"),
+      marginRatio: document.getElementById("marginRatio"),
+      marginVal: document.getElementById("marginVal"),
+      futuresShort: document.getElementById("futuresShort"),
+      futuresVal: document.getElementById("futuresVal"),
+      foreignSell3d: document.getElementById("foreignSell3d"),
+      vixInput: document.getElementById("vixInput"),
+      vixVal: document.getElementById("vixVal"),
+      vixSpike: document.getElementById("vixSpike"),
+      soxBelowMa60: document.getElementById("soxBelowMa60"),
+      twdDep3d: document.getElementById("twdDep3d"),
+      simStage1: document.getElementById("simStage1"),
+      simStopLoss: document.getElementById("simStopLoss"),
+      simStage2: document.getElementById("simStage2"),
+      simStage3: document.getElementById("simStage3"),
+      totalScore: document.getElementById("totalScore"),
+      levelBadge: document.getElementById("levelBadge"),
+      cashRatio: document.getElementById("cashRatio"),
+      modeBadge: document.getElementById("modeBadge"),
+      scoreBar: document.getElementById("scoreBar"),
+      dim1Score: document.getElementById("dim1Score"),
+      dim2Score: document.getElementById("dim2Score"),
+      dim3Score: document.getElementById("dim3Score"),
+      dim4Score: document.getElementById("dim4Score"),
+      oversoldAlert: document.getElementById("oversoldAlert"),
+      signalsList: document.getElementById("signalsList"),
+      stateAdviceBox: document.getElementById("stateAdviceBox"),
+      tabIndicators: document.getElementById("tabIndicators"),
+      tabStateMachine: document.getElementById("tabStateMachine"),
+      panelIndicators: document.getElementById("panelIndicators"),
+      panelStateMachine: document.getElementById("panelStateMachine"),
+      copyBtn: document.getElementById("copyBtn"),
+      resetBtn: document.getElementById("resetBtn"),
+      toast: document.getElementById("toast"),
+      syncStatusText: document.getElementById("syncStatusText"),
+      reloadJsonBtn: document.getElementById("reloadJsonBtn")
+    };
+
+    const PRESETS = {
+      bull: {
+        belowMa20: false, belowMa20Confirm: false, ma20Down: false, belowMa60: false,
+        pctBelowMa20: 28, breadthDiv: false, marginRatio: 168, futuresShort: 12000,
+        foreignSell3d: false, vixInput: 14, vixSpike: false, soxBelowMa60: false, twdDep3d: false,
+        mode: "NORMAL"
+      },
+      warn: {
+        belowMa20: true, belowMa20Confirm: false, ma20Down: true, belowMa60: false,
+        pctBelowMa20: 66, breadthDiv: true, marginRatio: 154, futuresShort: 36000,
+        foreignSell3d: false, vixInput: 19, vixSpike: false, soxBelowMa60: false, twdDep3d: false,
+        mode: "NORMAL"
+      },
+      bear: {
+        belowMa20: true, belowMa20Confirm: true, ma20Down: true, belowMa60: true,
+        pctBelowMa20: 82, breadthDiv: false, marginRatio: 149, futuresShort: 42000,
+        foreignSell3d: true, vixInput: 23.5, vixSpike: false, soxBelowMa60: true, twdDep3d: false,
+        mode: "NORMAL"
+      },
+      panic: {
+        belowMa20: true, belowMa20Confirm: true, ma20Down: true, belowMa60: true,
+        pctBelowMa20: 93, breadthDiv: false, marginRatio: 141, futuresShort: 48000,
+        foreignSell3d: true, vixInput: 29, vixSpike: true, soxBelowMa60: true, twdDep3d: true,
+        mode: "DEFENSE_RED"
+      }
+    };
+
+    function calculateAndRender() {
+      const pctBelow = parseInt(els.pctBelowMa20.value, 10);
+      const margin = parseFloat(els.marginRatio.value);
+      const futures = parseInt(els.futuresShort.value, 10);
+      const vix = parseFloat(els.vixInput.value);
+
+      els.pctBelowVal.textContent = pctBelow + "%";
+      els.marginVal.textContent = margin.toFixed(1) + "%";
+      els.futuresVal.textContent = futures.toLocaleString() + " 口";
+      els.vixVal.textContent = vix.toFixed(1);
+
+      let dim1 = 0, dim2 = 0, dim3 = 0, dim4 = 0;
+      const signals = [];
+
+      // 1. 大盤趨勢 (30)
+      if (els.belowMa20.checked) {
+        dim1 += 10;
+        signals.push("大盤跌破月線 (+10)");
+        if (els.belowMa20Confirm.checked) {
+          dim1 += 5;
+          signals.push("大盤有效跌破月線確認 (+5)");
+        }
+      }
+      if (els.ma20Down.checked) {
+        dim1 += 5;
+        signals.push("月線斜率下彎 (+5)");
+      }
+      if (els.belowMa60.checked) {
+        dim1 += 10;
+        signals.push("大盤跌破季線 (+10)");
+      }
+
+      // 2. 市場寬度 (25)
+      if (pctBelow >= 90) {
+        dim2 += 20;
+        signals.push(`破月線家數 ${pctBelow}% 逾9成 (+20)`);
+      } else if (pctBelow >= 75) {
+        dim2 += 15;
+        signals.push(`破月線家數 ${pctBelow}% (+15)`);
+      } else if (pctBelow >= 60) {
+        dim2 += 8;
+        signals.push(`破月線家數 ${pctBelow}% (+8)`);
+      }
+      if (els.breadthDiv.checked) {
+        dim2 += 5;
+        signals.push("市場寬度出現負背離 (+5)");
+      }
+
+      // 3. 籌碼槓桿 (25)
+      if (margin < 145) {
+        dim3 += 15;
+        signals.push(`融資維持率 ${margin.toFixed(1)}% 斷頭警戒 (+15)`);
+      } else if (margin < 150) {
+        dim3 += 10;
+        signals.push(`融資維持率 ${margin.toFixed(1)}% (+10)`);
+      } else if (margin < 155) {
+        dim3 += 5;
+        signals.push(`融資維持率 ${margin.toFixed(1)}% (+5)`);
+      }
+      if (futures >= 35000) {
+        dim3 += 5;
+        signals.push(`外資期貨淨空單 ${futures.toLocaleString()} 口 (+5)`);
+      }
+      if (els.foreignSell3d.checked) {
+        dim3 += 5;
+        signals.push("外資現貨連 3 日賣超 (+5)");
+      }
+
+      // 4. 波動與外部 (20)
+      if (vix >= 25 || els.vixSpike.checked) {
+        dim4 += 10;
+        signals.push(`VIX ${vix.toFixed(1)} 高恐慌或單日暴漲 (+10)`);
+      } else if (vix >= 20) {
+        dim4 += 5;
+        signals.push(`VIX ${vix.toFixed(1)} 進入警戒 (+5)`);
+      }
+      if (els.soxBelowMa60.checked) {
+        dim4 += 5;
+        signals.push("費半跌破季線 (+5)");
+      }
+      if (els.twdDep3d.checked) {
+        dim4 += 5;
+        signals.push("台幣連 3 日貶值 (+5)");
+      }
+
+      const total = dim1 + dim2 + dim3 + dim4;
+      els.totalScore.textContent = total;
+      els.dim1Score.textContent = `${dim1} / 30`;
+      els.dim2Score.textContent = `${dim2} / 25`;
+      els.dim3Score.textContent = `${dim3} / 25`;
+      els.dim4Score.textContent = `${dim4} / 20`;
+      els.scoreBar.style.width = `${total}%`;
+
+      // 燈號與基礎現金比例
+      let baseCash = 15;
+      let levelText = "🟢 綠燈 (多頭正常)";
+      let badgeClass = "bg-emerald-500/15 text-emerald-300 border-emerald-500/30";
+      let barColor = "bg-emerald-400";
+
+      if (total >= 75) {
+        baseCash = 85;
+        levelText = "🔴 紅燈 (極端風險)";
+        badgeClass = "bg-rose-500/15 text-rose-300 border-rose-500/30";
+        barColor = "bg-rose-500";
+      } else if (total >= 50) {
+        baseCash = 75;
+        levelText = "🟠 橘燈 (中度空頭)";
+        badgeClass = "bg-orange-500/15 text-orange-300 border-orange-500/30";
+        barColor = "bg-orange-400";
+      } else if (total >= 25) {
+        baseCash = 45;
+        levelText = "🟡 黃燈 (早期預警)";
+        badgeClass = "bg-amber-500/15 text-amber-300 border-amber-500/30";
+        barColor = "bg-amber-400";
+      }
+
+      els.levelBadge.textContent = levelText;
+      els.levelBadge.className = `inline-flex items-center gap-1.5 mt-2 px-2.5 py-1 rounded-full text-xs font-semibold border ${badgeClass}`;
+      els.scoreBar.className = `h-full transition-all duration-300 ${barColor}`;
+
+      // 極端超賣保護鎖
+      const isOversold = pctBelow >= 90 && margin < 145;
+      els.oversoldAlert.classList.toggle("hidden", !isOversold);
+
+      // 狀態機覆寫建議現金水位
+      let finalCash = baseCash;
+      let advice = "目前處於 NORMAL 模式，依風險總分動態調整現金比例。";
+      let displayMode = currentMode;
+
+      if (currentMode === "DEFENSE_RED") {
+        finalCash = 85;
+        advice = "🔴 紅燈防禦期：現金拉高至 85%，持續追蹤波段最低點。";
+        if (els.simStage1.checked) {
+          finalCash = 65;
+          displayMode = "DEFENSE_RED → BUY_STAGE_1";
+          advice = "🟢 【觸發第一批左側試單】極端超賣修復，建議釋放現金至 65%！";
+        }
+      } else if (currentMode === "BUY_STAGE_1") {
+        finalCash = 65;
+        advice = "🟡 左側試單期：目前現金 65%，嚴格監控前低防守線。";
+        if (els.simStopLoss.checked) {
+          finalCash = 85;
+          displayMode = "BUY_STAGE_1 → DEFENSE_RED";
+          advice = "⛔ 【觸發二次探底停損鎖】大盤跌破前低！立刻收回試單部位，現金拉回 85%。";
+        } else if (els.simStage2.checked) {
+          finalCash = 40;
+          displayMode = "BUY_STAGE_1 → BUY_STAGE_2";
+          advice = "🚀 【觸發第二批右側確認】趨勢與寬度雙確認，建議現金降至 40%！";
+        }
+      } else if (currentMode === "BUY_STAGE_2") {
+        finalCash = 40;
+        advice = "🔵 右側確認期：目前現金 40%，等待大盤站穩月線且風險解除。";
+        if (total >= 75) {
+          finalCash = 85;
+          displayMode = "BUY_STAGE_2 → DEFENSE_RED";
+          advice = "🚨 風險分數再度飆破 75 分，退回紅燈防禦（現金 85%）！";
+        } else if (els.simStage3.checked) {
+          finalCash = 15;
+          displayMode = "BUY_STAGE_2 → NORMAL";
+          advice = "🎉 【觸發第三批多頭歸位】站穩月線且綠燈確認，回歸正常水位 15%！";
+        }
+      } else if (total >= 75) {
+        displayMode = "NORMAL → DEFENSE_RED";
+        advice = "🚨 分數達紅燈門檻，機器人將自動切換至 DEFENSE_RED 模式（現金 85%）。";
+      }
+
+      els.cashRatio.textContent = finalCash + "%";
+      els.modeBadge.textContent = "模式：" + displayMode;
+      els.stateAdviceBox.textContent = advice;
+
+      // 渲染觸發清單
+      if (signals.length === 0) {
+        els.signalsList.innerHTML = '<li class="text-slate-500">目前無風險訊號觸發</li>';
+      } else {
+        els.signalsList.innerHTML = signals
+          .map(s => `<li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-sky-400 shrink-0"></span><span>${s}</span></li>`)
+          .join("");
+      }
+    }
+
+    function applyPreset(key) {
+      const p = PRESETS[key];
+      if (!p) return;
+      els.belowMa20.checked = p.belowMa20;
+      els.belowMa20Confirm.checked = p.belowMa20Confirm;
+      els.ma20Down.checked = p.ma20Down;
+      els.belowMa60.checked = p.belowMa60;
+      els.pctBelowMa20.value = p.pctBelowMa20;
+      els.breadthDiv.checked = p.breadthDiv;
+      els.marginRatio.value = p.marginRatio;
+      els.futuresShort.value = p.futuresShort;
+      els.foreignSell3d.checked = p.foreignSell3d;
+      els.vixInput.value = p.vixInput;
+      els.vixSpike.checked = p.vixSpike;
+      els.soxBelowMa60.checked = p.soxBelowMa60;
+      els.twdDep3d.checked = p.twdDep3d;
+      els.simStage1.checked = false;
+      els.simStopLoss.checked = false;
+      els.simStage2.checked = false;
+      els.simStage3.checked = false;
+      setMode(p.mode);
+    }
+
+    function setMode(mode) {
+      currentMode = mode;
+      document.querySelectorAll(".mode-btn").forEach(btn => {
+        const active = btn.dataset.mode === mode;
+        btn.className = active
+          ? "mode-btn p-2.5 rounded-xl text-xs font-semibold border border-sky-500 bg-sky-500/20 text-sky-300 text-left"
+          : "mode-btn p-2.5 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-950/60 text-slate-300 text-left";
+      });
+      calculateAndRender();
+    }
+
+    // 分頁切換
+    els.tabIndicators.addEventListener("click", () => {
+      els.panelIndicators.classList.remove("hidden");
+      els.panelStateMachine.classList.add("hidden");
+      els.tabIndicators.className = "py-2 rounded-lg text-xs font-semibold bg-sky-500 text-slate-950 transition";
+      els.tabStateMachine.className = "py-2 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition";
+    });
+
+    els.tabStateMachine.addEventListener("click", () => {
+      els.panelIndicators.classList.add("hidden");
+      els.panelStateMachine.classList.remove("hidden");
+      els.tabStateMachine.className = "py-2 rounded-lg text-xs font-semibold bg-sky-500 text-slate-950 transition";
+      els.tabIndicators.className = "py-2 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition";
+    });
+
+    // 綁定所有輸入事件
+    const inputIds = [
+      "belowMa20", "belowMa20Confirm", "ma20Down", "belowMa60",
+      "pctBelowMa20", "breadthDiv", "marginRatio", "futuresShort",
+      "foreignSell3d", "vixInput", "vixSpike", "soxBelowMa60", "twdDep3d",
+      "simStage1", "simStopLoss", "simStage2", "simStage3"
+    ];
+    inputIds.forEach(id => {
+      const el = document.getElementById(id);
+      el.addEventListener("input", calculateAndRender);
+      el.addEventListener("change", calculateAndRender);
+    });
+
+    document.querySelectorAll(".preset-btn").forEach(btn => {
+      btn.addEventListener("click", () => applyPreset(btn.dataset.preset));
+    });
+
+    document.querySelectorAll(".mode-btn").forEach(btn => {
+      btn.addEventListener("click", () => setMode(btn.dataset.mode));
+    });
+
+    els.resetBtn.addEventListener("click", () => applyPreset("bull"));
+
+    els.copyBtn.addEventListener("click", () => {
+      const items = Array.from(els.signalsList.querySelectorAll("li")).map(li => "  • " + li.textContent.trim()).join("\n");
+      const text = `📊 台股風險試算報告\n風險燈號：${els.levelBadge.textContent} (${els.totalScore.textContent}/100)\n建議現金比例：${els.cashRatio.textContent}\n狀態機：${els.modeBadge.textContent}\n📌 觸發條件：\n${items}`;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+      els.toast.classList.remove("hidden");
+      setTimeout(() => els.toast.classList.add("hidden"), 2000);
+    });
+
+    function fallbackCopy(text) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+    }
+
+    // 從同目錄讀取 main.py 每日輸出的 latest.json
+    async function loadLatestJson(showToastOnSuccess = false) {
+      els.syncStatusText.textContent = "📡 正在同步 latest.json...";
+      try {
+        const resp = await fetch("./latest.json?t=" + Date.now(), { cache: "no-store" });
+        if (!resp.ok) throw new Error("HTTP " + resp.status);
+        const data = await resp.json();
+
+        els.belowMa20.checked = Boolean(data.belowMa20);
+        els.belowMa20Confirm.checked = Boolean(data.belowMa20Confirm);
+        els.ma20Down.checked = Boolean(data.ma20Down);
+        els.belowMa60.checked = Boolean(data.belowMa60);
+        if (typeof data.pctBelowMa20 === "number") els.pctBelowMa20.value = Math.round(data.pctBelowMa20);
+        els.breadthDiv.checked = Boolean(data.breadthDiv);
+        if (typeof data.marginRatio === "number") els.marginRatio.value = data.marginRatio;
+        if (typeof data.futuresShort === "number") els.futuresShort.value = Math.min(60000, Math.max(0, data.futuresShort));
+        els.foreignSell3d.checked = Boolean(data.foreignSell3d);
+        if (typeof data.vixInput === "number") els.vixInput.value = data.vixInput;
+        els.vixSpike.checked = Boolean(data.vixSpike);
+        els.soxBelowMa60.checked = Boolean(data.soxBelowMa60);
+        els.twdDep3d.checked = Boolean(data.twdDep3d);
+
+        els.simStage1.checked = false;
+        els.simStopLoss.checked = false;
+        els.simStage2.checked = false;
+        els.simStage3.checked = false;
+
+        setMode(data.mode || "NORMAL");
+
+        const idxText = data.taiexClose ? ` • 加權 ${Number(data.taiexClose).toLocaleString()}` : "";
+        els.syncStatusText.textContent = `✅ 已載入 ${data.tradeDate || "最新"} 盤後數據${idxText}`;
+
+        if (showToastOnSuccess) {
+          els.toast.textContent = "已更新至最新盤後數據";
+          els.toast.classList.remove("hidden");
+          setTimeout(() => {
+            els.toast.classList.add("hidden");
+            els.toast.textContent = "已複製試算報告";
+          }, 2000);
+        }
+      } catch (err) {
+        els.syncStatusText.textContent = "🧪 離線試算模式（未偵測到 latest.json）";
+      }
+    }
+
+    els.reloadJsonBtn.addEventListener("click", () => loadLatestJson(true));
+
+    // 初始化：先套用預設值避免畫面空白，再嘗試抓取 latest.json
+    applyPreset("bull");
+    loadLatestJson(false);
+  </script>
+</body>
+</html>
