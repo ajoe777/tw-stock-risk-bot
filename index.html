@@ -158,13 +158,13 @@
     <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3 shadow-lg">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 class="text-sm font-bold text-white">💼 建議資產配置分布</h2>
-          <p class="text-[11px] text-slate-400">依目前燈號與投資屬性自動分配</p>
+          <h2 class="text-sm font-bold text-white">💼 強勢通風格資產配置</h2>
+          <p class="text-[11px] text-slate-400">依燈號與型態分配四大類資產</p>
         </div>
         <div class="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
-          <button type="button" data-profile="aggressive" class="profile-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-white transition">積極型</button>
-          <button type="button" data-profile="balanced" class="profile-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-sky-500 text-slate-950 transition">穩健型</button>
-          <button type="button" data-profile="conservative" class="profile-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-white transition">保守型</button>
+          <button type="button" data-profile="aggressive" class="profile-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-white transition">強勢型</button>
+          <button type="button" data-profile="balanced" class="profile-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-sky-500 text-slate-950 transition">均衡型</button>
+          <button type="button" data-profile="conservative" class="profile-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-white transition">溫和型</button>
         </div>
       </div>
 
@@ -186,7 +186,7 @@
       <div class="grid grid-cols-2 gap-2 text-xs">
         <div class="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80">
           <div class="flex items-center justify-between">
-            <span class="flex items-center gap-1.5 text-slate-300"><span class="w-2 h-2 rounded-full bg-rose-400"></span>成長 / 市值 ETF</span>
+            <span class="flex items-center gap-1.5 text-slate-300"><span class="w-2 h-2 rounded-full bg-rose-400"></span>股票型（強勢成長）</span>
             <span id="allocGrowthPct" class="font-bold text-rose-300 tabular-nums">55%</span>
           </div>
           <div id="allocGrowthAmt" class="text-[11px] text-slate-400 mt-1 tabular-nums">約 55.0 萬元</div>
@@ -194,7 +194,7 @@
 
         <div class="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80">
           <div class="flex items-center justify-between">
-            <span class="flex items-center gap-1.5 text-slate-300"><span class="w-2 h-2 rounded-full bg-amber-400"></span>防禦 / 高股息</span>
+            <span class="flex items-center gap-1.5 text-slate-300"><span class="w-2 h-2 rounded-full bg-amber-400"></span>平衡 / 組合型</span>
             <span id="allocDefensePct" class="font-bold text-amber-300 tabular-nums">20%</span>
           </div>
           <div id="allocDefenseAmt" class="text-[11px] text-slate-400 mt-1 tabular-nums">約 20.0 萬元</div>
@@ -202,7 +202,7 @@
 
         <div class="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80">
           <div class="flex items-center justify-between">
-            <span class="flex items-center gap-1.5 text-slate-300"><span class="w-2 h-2 rounded-full bg-indigo-400"></span>美債 / 避險</span>
+            <span class="flex items-center gap-1.5 text-slate-300"><span class="w-2 h-2 rounded-full bg-indigo-400"></span>債券型（固定收益）</span>
             <span id="allocBondPct" class="font-bold text-indigo-300 tabular-nums">10%</span>
           </div>
           <div id="allocBondAmt" class="text-[11px] text-slate-400 mt-1 tabular-nums">約 10.0 萬元</div>
@@ -210,7 +210,7 @@
 
         <div class="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80">
           <div class="flex items-center justify-between">
-            <span class="flex items-center gap-1.5 text-slate-300"><span class="w-2 h-2 rounded-full bg-sky-400"></span>現金預備金</span>
+            <span class="flex items-center gap-1.5 text-slate-300"><span class="w-2 h-2 rounded-full bg-sky-400"></span>貨幣基金（避風港）</span>
             <span id="allocCashPct" class="font-bold text-sky-300 tabular-nums">15%</span>
           </div>
           <div id="allocCashAmt" class="text-[11px] text-slate-400 mt-1 tabular-nums">約 15.0 萬元</div>
@@ -787,7 +787,7 @@
     }
 
     function computeAllocation(baseCash, profile) {
-      // baseCash 對應穩健型: 15, 40, 45, 65, 75, 85
+      // 參考復華強勢通：強勢型(不含純債)、均衡型、溫和型(提高債券與避險比重)
       let cash = baseCash;
       if (profile === "aggressive") {
         cash = Math.max(10, baseCash - 10);
@@ -799,28 +799,27 @@
       let growth = 0, defense = 0, bond = 0;
 
       if (baseCash <= 20) {
-        // 綠燈多頭
-        growth = profile === "aggressive" ? Math.round(investable * 0.80) : profile === "conservative" ? Math.round(investable * 0.50) : 55;
-        bond = profile === "aggressive" ? 5 : profile === "conservative" ? 15 : 10;
+        // 綠燈多頭：強勢型重壓股票型(0%債)；均衡/溫和納入債券
+        growth = profile === "aggressive" ? Math.round(investable * 0.80) : profile === "conservative" ? Math.round(investable * 0.45) : 55;
+        bond = profile === "aggressive" ? 0 : profile === "conservative" ? 20 : 10;
         defense = investable - growth - bond;
       } else if (baseCash <= 50) {
         // 黃燈或 BUY_STAGE_2
-        growth = profile === "aggressive" ? Math.round(investable * 0.65) : profile === "conservative" ? Math.round(investable * 0.35) : Math.round(investable * 0.50);
-        bond = profile === "aggressive" ? 10 : profile === "conservative" ? 20 : 15;
+        growth = profile === "aggressive" ? Math.round(investable * 0.65) : profile === "conservative" ? Math.round(investable * 0.30) : Math.round(investable * 0.50);
+        bond = profile === "aggressive" ? 0 : profile === "conservative" ? 25 : 15;
         defense = investable - growth - bond;
       } else if (baseCash <= 70) {
         // BUY_STAGE_1 左側試單
-        growth = profile === "aggressive" ? Math.round(investable * 0.65) : profile === "conservative" ? Math.round(investable * 0.40) : 20;
-        bond = 10;
+        growth = profile === "aggressive" ? Math.round(investable * 0.65) : profile === "conservative" ? Math.round(investable * 0.35) : 20;
+        bond = profile === "aggressive" ? 0 : profile === "conservative" ? 15 : 10;
         defense = Math.max(0, investable - growth - bond);
       } else {
-        // 橘燈 / 紅燈防禦
+        // 橘燈 / 紅燈防禦：資金大量停泊至貨幣市場基金
         growth = baseCash >= 85 ? 0 : (profile === "aggressive" ? 10 : 5);
-        bond = Math.min(investable - growth, profile === "conservative" ? 10 : 10);
+        bond = profile === "aggressive" ? 0 : Math.min(investable - growth, 10);
         defense = Math.max(0, investable - growth - bond);
       }
 
-      // 確保四項總和精準等於 100
       const diff = 100 - (growth + defense + bond + cash);
       defense = Math.max(0, defense + diff);
       return { growth, defense, bond, cash };
@@ -894,8 +893,8 @@
 
     els.copyBtn.addEventListener("click", () => {
       const items = Array.from(els.signalsList.querySelectorAll("li")).map(li => "  • " + li.textContent.trim()).join("\n");
-      const profileLabel = currentProfile === "aggressive" ? "積極型" : currentProfile === "conservative" ? "保守型" : "穩健型";
-      const text = `📊 台股風險試算報告\n風險燈號：${els.levelBadge.textContent} (${els.totalScore.textContent}/100)\n狀態機：${els.modeBadge.textContent}\n💼 資產配置 (${profileLabel})：\n  • 成長/市值 ETF：${lastAlloc.growth}%\n  • 防禦/高股息：${lastAlloc.defense}%\n  • 美債/避險：${lastAlloc.bond}%\n  • 現金預備金：${lastAlloc.cash}%\n📌 觸發條件：\n${items}`;
+      const profileLabel = currentProfile === "aggressive" ? "強勢型" : currentProfile === "conservative" ? "溫和型" : "均衡型";
+      const text = `📊 台股風險試算報告\n風險燈號：${els.levelBadge.textContent} (${els.totalScore.textContent}/100)\n狀態機：${els.modeBadge.textContent}\n💼 強勢通風格配置 (${profileLabel})：\n  • 股票型（強勢成長）：${lastAlloc.growth}%\n  • 平衡 / 組合型：${lastAlloc.defense}%\n  • 債券型（固定收益）：${lastAlloc.bond}%\n  • 貨幣基金（避風港）：${lastAlloc.cash}%\n📌 觸發條件：\n${items}`;
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
       } else {
