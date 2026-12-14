@@ -154,6 +154,70 @@
       </div>
     </section>
 
+    <!-- 建議資產配置分布卡 -->
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3 shadow-lg">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-bold text-white">💼 建議資產配置分布</h2>
+          <p class="text-[11px] text-slate-400">依目前燈號與投資屬性自動分配</p>
+        </div>
+        <div class="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
+          <button type="button" data-profile="aggressive" class="profile-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-white transition">積極型</button>
+          <button type="button" data-profile="balanced" class="profile-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-sky-500 text-slate-950 transition">穩健型</button>
+          <button type="button" data-profile="conservative" class="profile-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-white transition">保守型</button>
+        </div>
+      </div>
+
+      <!-- 總資金試算輸入 -->
+      <div class="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-slate-950/70 border border-slate-800/80">
+        <label for="totalCapital" class="text-xs text-slate-300 shrink-0">投入總資金（萬元）</label>
+        <input id="totalCapital" type="number" min="0" step="10" value="100" class="w-28 text-right bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-sm font-bold text-sky-400 focus:outline-none focus:border-sky-500" />
+      </div>
+
+      <!-- 堆疊比例條 -->
+      <div class="w-full h-3.5 rounded-full overflow-hidden flex bg-slate-800">
+        <div id="barGrowth" class="bg-rose-400 transition-all duration-300" style="width: 55%"></div>
+        <div id="barDefense" class="bg-amber-400 transition-all duration-300" style="width: 20%"></div>
+        <div id="barBond" class="bg-indigo-400 transition-all duration-300" style="width: 10%"></div>
+        <div id="barCash" class="bg-sky-400 transition-all duration-300" style="width: 15%"></div>
+      </div>
+
+      <!-- 四大資產明細 -->
+      <div class="grid grid-cols-2 gap-2 text-xs">
+        <div class="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80">
+          <div class="flex items-center justify-between">
+            <span class="flex items-center gap-1.5 text-slate-300"><span class="w-2 h-2 rounded-full bg-rose-400"></span>成長 / 市值 ETF</span>
+            <span id="allocGrowthPct" class="font-bold text-rose-300 tabular-nums">55%</span>
+          </div>
+          <div id="allocGrowthAmt" class="text-[11px] text-slate-400 mt-1 tabular-nums">約 55.0 萬元</div>
+        </div>
+
+        <div class="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80">
+          <div class="flex items-center justify-between">
+            <span class="flex items-center gap-1.5 text-slate-300"><span class="w-2 h-2 rounded-full bg-amber-400"></span>防禦 / 高股息</span>
+            <span id="allocDefensePct" class="font-bold text-amber-300 tabular-nums">20%</span>
+          </div>
+          <div id="allocDefenseAmt" class="text-[11px] text-slate-400 mt-1 tabular-nums">約 20.0 萬元</div>
+        </div>
+
+        <div class="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80">
+          <div class="flex items-center justify-between">
+            <span class="flex items-center gap-1.5 text-slate-300"><span class="w-2 h-2 rounded-full bg-indigo-400"></span>美債 / 避險</span>
+            <span id="allocBondPct" class="font-bold text-indigo-300 tabular-nums">10%</span>
+          </div>
+          <div id="allocBondAmt" class="text-[11px] text-slate-400 mt-1 tabular-nums">約 10.0 萬元</div>
+        </div>
+
+        <div class="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80">
+          <div class="flex items-center justify-between">
+            <span class="flex items-center gap-1.5 text-slate-300"><span class="w-2 h-2 rounded-full bg-sky-400"></span>現金預備金</span>
+            <span id="allocCashPct" class="font-bold text-sky-300 tabular-nums">15%</span>
+          </div>
+          <div id="allocCashAmt" class="text-[11px] text-slate-400 mt-1 tabular-nums">約 15.0 萬元</div>
+        </div>
+      </div>
+    </section>
+
     <!-- 分頁切換：指標設定 / 買回狀態機 -->
     <div class="grid grid-cols-2 gap-2 bg-slate-900 p-1 rounded-xl border border-slate-800">
       <button id="tabIndicators" type="button" class="py-2 rounded-lg text-xs font-semibold bg-sky-500 text-slate-950 transition">
@@ -411,6 +475,8 @@
 
   <script>
     let currentMode = "NORMAL";
+    let currentProfile = "balanced";
+    let lastAlloc = { growth: 55, defense: 20, bond: 10, cash: 15 };
 
     const els = {
       belowMa20: document.getElementById("belowMa20"),
@@ -454,7 +520,20 @@
       resetBtn: document.getElementById("resetBtn"),
       toast: document.getElementById("toast"),
       syncStatusText: document.getElementById("syncStatusText"),
-      reloadJsonBtn: document.getElementById("reloadJsonBtn")
+      reloadJsonBtn: document.getElementById("reloadJsonBtn"),
+      totalCapital: document.getElementById("totalCapital"),
+      barGrowth: document.getElementById("barGrowth"),
+      barDefense: document.getElementById("barDefense"),
+      barBond: document.getElementById("barBond"),
+      barCash: document.getElementById("barCash"),
+      allocGrowthPct: document.getElementById("allocGrowthPct"),
+      allocDefensePct: document.getElementById("allocDefensePct"),
+      allocBondPct: document.getElementById("allocBondPct"),
+      allocCashPct: document.getElementById("allocCashPct"),
+      allocGrowthAmt: document.getElementById("allocGrowthAmt"),
+      allocDefenseAmt: document.getElementById("allocDefenseAmt"),
+      allocBondAmt: document.getElementById("allocBondAmt"),
+      allocCashAmt: document.getElementById("allocCashAmt")
     };
 
     const PRESETS = {
@@ -650,9 +729,29 @@
         advice = "🚨 分數達紅燈門檻，機器人將自動切換至 DEFENSE_RED 模式（現金 85%）。";
       }
 
-      els.cashRatio.textContent = finalCash + "%";
+      // 依建議現金比例與投資屬性計算四類資產分布
+      const alloc = computeAllocation(finalCash, currentProfile);
+      lastAlloc = alloc;
+      const cap = Math.max(0, parseFloat(els.totalCapital.value) || 0);
+
+      els.cashRatio.textContent = alloc.cash + "%";
       els.modeBadge.textContent = "模式：" + displayMode;
       els.stateAdviceBox.textContent = advice;
+
+      els.barGrowth.style.width = alloc.growth + "%";
+      els.barDefense.style.width = alloc.defense + "%";
+      els.barBond.style.width = alloc.bond + "%";
+      els.barCash.style.width = alloc.cash + "%";
+
+      els.allocGrowthPct.textContent = alloc.growth + "%";
+      els.allocDefensePct.textContent = alloc.defense + "%";
+      els.allocBondPct.textContent = alloc.bond + "%";
+      els.allocCashPct.textContent = alloc.cash + "%";
+
+      els.allocGrowthAmt.textContent = `約 ${(cap * alloc.growth / 100).toFixed(1)} 萬元`;
+      els.allocDefenseAmt.textContent = `約 ${(cap * alloc.defense / 100).toFixed(1)} 萬元`;
+      els.allocBondAmt.textContent = `約 ${(cap * alloc.bond / 100).toFixed(1)} 萬元`;
+      els.allocCashAmt.textContent = `約 ${(cap * alloc.cash / 100).toFixed(1)} 萬元`;
 
       // 渲染觸發清單
       if (signals.length === 0) {
@@ -685,6 +784,57 @@
       els.simStage2.checked = false;
       els.simStage3.checked = false;
       setMode(p.mode);
+    }
+
+    function computeAllocation(baseCash, profile) {
+      // baseCash 對應穩健型: 15, 40, 45, 65, 75, 85
+      let cash = baseCash;
+      if (profile === "aggressive") {
+        cash = Math.max(10, baseCash - 10);
+      } else if (profile === "conservative") {
+        cash = Math.min(90, baseCash + 5);
+      }
+
+      const investable = 100 - cash;
+      let growth = 0, defense = 0, bond = 0;
+
+      if (baseCash <= 20) {
+        // 綠燈多頭
+        growth = profile === "aggressive" ? Math.round(investable * 0.80) : profile === "conservative" ? Math.round(investable * 0.50) : 55;
+        bond = profile === "aggressive" ? 5 : profile === "conservative" ? 15 : 10;
+        defense = investable - growth - bond;
+      } else if (baseCash <= 50) {
+        // 黃燈或 BUY_STAGE_2
+        growth = profile === "aggressive" ? Math.round(investable * 0.65) : profile === "conservative" ? Math.round(investable * 0.35) : Math.round(investable * 0.50);
+        bond = profile === "aggressive" ? 10 : profile === "conservative" ? 20 : 15;
+        defense = investable - growth - bond;
+      } else if (baseCash <= 70) {
+        // BUY_STAGE_1 左側試單
+        growth = profile === "aggressive" ? Math.round(investable * 0.65) : profile === "conservative" ? Math.round(investable * 0.40) : 20;
+        bond = 10;
+        defense = Math.max(0, investable - growth - bond);
+      } else {
+        // 橘燈 / 紅燈防禦
+        growth = baseCash >= 85 ? 0 : (profile === "aggressive" ? 10 : 5);
+        bond = Math.min(investable - growth, profile === "conservative" ? 10 : 10);
+        defense = Math.max(0, investable - growth - bond);
+      }
+
+      // 確保四項總和精準等於 100
+      const diff = 100 - (growth + defense + bond + cash);
+      defense = Math.max(0, defense + diff);
+      return { growth, defense, bond, cash };
+    }
+
+    function setProfile(profile) {
+      currentProfile = profile;
+      document.querySelectorAll(".profile-btn").forEach(btn => {
+        const active = btn.dataset.profile === profile;
+        btn.className = active
+          ? "profile-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-sky-500 text-slate-950 transition"
+          : "profile-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-white transition";
+      });
+      calculateAndRender();
     }
 
     function setMode(mode) {
@@ -734,11 +884,18 @@
       btn.addEventListener("click", () => setMode(btn.dataset.mode));
     });
 
+    document.querySelectorAll(".profile-btn").forEach(btn => {
+      btn.addEventListener("click", () => setProfile(btn.dataset.profile));
+    });
+
+    els.totalCapital.addEventListener("input", calculateAndRender);
+
     els.resetBtn.addEventListener("click", () => applyPreset("bull"));
 
     els.copyBtn.addEventListener("click", () => {
       const items = Array.from(els.signalsList.querySelectorAll("li")).map(li => "  • " + li.textContent.trim()).join("\n");
-      const text = `📊 台股風險試算報告\n風險燈號：${els.levelBadge.textContent} (${els.totalScore.textContent}/100)\n建議現金比例：${els.cashRatio.textContent}\n狀態機：${els.modeBadge.textContent}\n📌 觸發條件：\n${items}`;
+      const profileLabel = currentProfile === "aggressive" ? "積極型" : currentProfile === "conservative" ? "保守型" : "穩健型";
+      const text = `📊 台股風險試算報告\n風險燈號：${els.levelBadge.textContent} (${els.totalScore.textContent}/100)\n狀態機：${els.modeBadge.textContent}\n💼 資產配置 (${profileLabel})：\n  • 成長/市值 ETF：${lastAlloc.growth}%\n  • 防禦/高股息：${lastAlloc.defense}%\n  • 美債/避險：${lastAlloc.bond}%\n  • 現金預備金：${lastAlloc.cash}%\n📌 觸發條件：\n${items}`;
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
       } else {
