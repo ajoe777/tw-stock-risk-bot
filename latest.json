@@ -1,0 +1,18 @@
+{
+  "tradeDate": "2026-12-14",
+  "taiexClose": 37213.03,
+  "belowMa20": true,
+  "belowMa20Confirm": true,
+  "ma20Down": true,
+  "belowMa60": true,
+  "pctBelowMa20": 82,
+  "breadthDiv": false,
+  "marginRatio": 165.0,
+  "futuresShort": 0,
+  "foreignSell3d": false,
+  "vixInput": 23.2,
+  "vixSpike": false,
+  "soxBelowMa60": true,
+  "twdDep3d": true,
+  "mode": "NORMAL"
+}
