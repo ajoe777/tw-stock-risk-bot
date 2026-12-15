@@ -1,18 +1,35 @@
 {
-  "tradeDate": "2026-12-14",
-  "taiexClose": 37134.01,
+  "tradeDate": "2026-12-15",
+  "taiexClose": 36102.06,
   "belowMa20": true,
   "belowMa20Confirm": true,
   "ma20Down": true,
   "belowMa60": true,
-  "pctBelowMa20": 82,
+  "pctBelowMa20": 79,
   "breadthDiv": false,
-  "marginRatio": 165.0,
+  "marginRatio": null,
   "futuresShort": 0,
-  "foreignSell3d": false,
-  "vixInput": 23.2,
+  "foreignSell3d": true,
+  "vixInput": 24.1,
   "vixSpike": false,
   "soxBelowMa60": true,
   "twdDep3d": true,
-  "mode": "NORMAL"
+  "mode": "NORMAL",
+  "riskScore": 60,
+  "riskTrend": "首次基準",
+  "dataQuality": "部分缺失",
+  "missingFields": [
+    "期交所外資未平倉",
+    "FinMind大盤融資維持率"
+  ],
+  "triggeredSignals": [
+    "大盤跌破月線 (+10)",
+    "大盤有效跌破月線確認 (+5)",
+    "月線斜率下彎 (+5)",
+    "大盤跌破季線 (+10)",
+    "低於月平均價家數 79.3% (+15)",
+    "VIX 24.1 進入警戒 (+5)",
+    "費半跌破季線 (+5)",
+    "台幣連3日貶值 (+5)"
+  ]
 }
