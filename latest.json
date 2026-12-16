@@ -10,7 +10,7 @@
   "marginRatio": null,
   "futuresShort": 0,
   "foreignSell3d": true,
-  "vixInput": 24.6,
+  "vixInput": 24.5,
   "vixSpike": false,
   "soxBelowMa60": true,
   "twdDep3d": true,
@@ -28,7 +28,7 @@
     "月線斜率下彎 (+5)",
     "大盤跌破季線 (+10)",
     "低於月平均價家數 81.7% (+15)",
-    "VIX 24.6 進入警戒 (+5)",
+    "VIX 24.5 進入警戒 (+5)",
     "費半跌破季線 (+5)",
     "台幣連3日貶值 (+5)"
   ]
